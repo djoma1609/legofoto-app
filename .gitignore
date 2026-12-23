@@ -1,0 +1,17 @@
+# Positivliste: nur die App selbst geht ins Netz, nie Daten.
+*
+!.gitignore
+!index.html
+!config.js
+!netz.css
+!sw.js
+!manifest.webmanifest
+!manifest-test.webmanifest
+!icon-192.png
+!icon-512.png
+!apple-touch-icon.png
+!wissen/
+!wissen/farben.js
+!wissen/teile.js
+!wissen/techniken.js
+!wissen/sets.js

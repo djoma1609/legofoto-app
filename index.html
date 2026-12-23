@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Steine-Auto">
+<meta name="theme-color" content="#d01012">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Foto → Klemmbaustein-Auto</title>
+<style>
+  :root { --bg:#f3f1ec; --card:#fff; --ink:#1d2433; --mute:#667085; --line:#e2dfd6; --acc:#d01012; --acc2:#0055bf; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--acc); color:#fff; padding:14px 22px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; }
+  header span { opacity:.85; font-size:13px; }
+  main { max-width:1280px; margin:0 auto; padding:18px; display:grid; gap:18px; grid-template-columns: 380px 1fr; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card { min-width:0; }
+  #lib td:first-child, #lib .tag { white-space:nowrap; }   /* Nummern und Status nie zerreißen; wird es zu breit, rollt die Tabelle seitlich */
+  .card h2 { margin:0 0 10px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .num { background:var(--ink); color:#fff; width:22px; height:22px; border-radius:50%; display:inline-grid; place-items:center; font-size:12px; }
+  .col { display:grid; gap:18px; align-content:start; min-width:0; }
+  .photos { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .drop { border:2px dashed #c9c4b6; border-radius:10px; padding:10px 6px; text-align:center; color:var(--mute); cursor:pointer; font-size:13px; }
+  .drop.over { border-color:var(--acc2); background:#eef4ff; }
+  .drop b { color:var(--ink); display:block; }
+  .photos canvas { width:100%; border-radius:8px; background:#fafafa; border:1px solid var(--line); margin-top:6px; }
+  button { font:inherit; border:1px solid #c9c4b6; background:#fff; border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button:hover { background:#f6f4ee; }
+  button.primary { background:var(--acc2); border-color:var(--acc2); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  label.row { display:grid; grid-template-columns: 130px 1fr 44px; align-items:center; gap:8px; margin:7px 0; font-size:13px; }
+  label.row output { text-align:right; font-variant-numeric: tabular-nums; }
+  label.chk { display:flex; gap:8px; align-items:center; font-size:13px; margin:6px 0; }
+  input[type=range] { width:100%; }
+  select { font:inherit; padding:4px; border-radius:6px; border:1px solid #c9c4b6; }
+  canvas { display:block; max-width:100%; }
+  #editWrap { overflow:auto; border:1px solid var(--line); border-radius:8px; background:#fafafa; padding:6px; }
+  #edit { cursor:crosshair; }
+  .sw { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .sw i { width:22px; height:22px; border-radius:5px; border:2px solid #fff; outline:1px solid #bbb; cursor:pointer; display:block; }
+  .sw i.on { outline:2px solid var(--ink); }
+  .sw i.erase { background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0/10px 10px; }
+  #view3d { width:100%; height:440px; cursor:grab; touch-action:none; }
+  #step3d { width:100%; height:360px; cursor:grab; touch-action:none; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .bar .sp { flex:1; }
+  .hint { color:var(--mute); font-size:12.5px; margin:6px 0 0; }
+  .warn { background:#fff6db; border:1px solid #ecd58a; border-radius:8px; padding:8px 10px; font-size:13px; margin-top:8px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--mute); font-weight:600; }
+  td.n { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; }
+  .chip { display:inline-block; width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.25); vertical-align:-2px; margin-right:6px; }
+  .scroll { max-height:340px; overflow:auto; }
+  .stepGrid { display:grid; grid-template-columns: 1.3fr 1fr; gap:14px; }
+  @media (max-width: 900px) { .stepGrid { grid-template-columns: 1fr; } }
+  #stepPlan { width:100%; height:170px; border:1px solid var(--line); border-radius:8px; background:#fafafa; }
+  #stepParts { font-size:13px; margin-top:10px; display:flex; flex-wrap:wrap; gap:6px 14px; }
+  details summary { cursor:pointer; font-weight:600; }
+  .tag { font-size:11px; border-radius:99px; padding:1px 8px; background:#e7f4e8; color:#1c6b2a; }
+  .tag.off { background:#eee; color:#666; }
+  #print { display:none; }
+  @media print {
+    header, main { display:none !important; }
+    #print { display:block; padding:10mm; }
+    #print h1 { font-size:20px; } #print h2 { font-size:15px; margin:0 0 4px; }
+    #print .pstep { break-inside:avoid; border-top:1px solid #999; padding:8px 0; display:grid; grid-template-columns: 1.3fr 1fr; gap:10px; }
+    #print img { max-width:100%; }
+    #print .pp { grid-column:1/-1; font-size:11px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<link rel="stylesheet" href="netz.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <h1>Foto → Klemmbaustein-Auto</h1>
+  <span>8 Noppen breit, im Stil der Speed-Champions-Autos · Fotos laden · Modell prüfen · Teile bestellen · bauen</span>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <h2><span class="num">1</span> Fotos</h2>
+      <div class="photos">
+        <div>
+          <div class="drop" data-k="side"><b>Seitenansicht</b>Pflicht – hierher ziehen oder klicken</div>
+          <canvas id="prev_side" height="10"></canvas><div id="warn_side"></div>
+        </div>
+        <div>
+          <div class="drop" data-k="front"><b>Frontansicht</b>empfohlen – genau von vorn</div>
+          <canvas id="prev_front" height="10"></canvas><div id="warn_front"></div>
+        </div>
+      </div>
+      <input id="file" type="file" accept="image/*" hidden>
+      <div class="bar" style="margin-top:10px"><button id="demo">Beispiel-Auto laden</button><button id="noFront">Frontfoto entfernen</button></div>
+      <p class="hint" id="aiStat"></p>
+      <p class="hint">Die Seite liefert Länge, Höhenverlauf und Farben. Die Front liefert, wie breit das Auto in welcher Höhe ist, und die Farben der Nase. Ruhiger Hintergrund hilft.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> Einstellungen</h2>
+      <label class="row">Hintergrund<input id="tol" type="range" min="10" max="140" value="48"><output id="tolO"></output></label>
+      <label class="row">Länge (Noppen)<input id="len" type="range" min="14" max="28" step="1" value="20"><output id="lenO"></output></label>
+      <label class="row">Farben max.<input id="ncol" type="range" min="2" max="8" value="4"><output id="ncolO"></output></label>
+      <label class="row">Front zeigt nach<select id="face" style="grid-column:2/4"><option value="r">rechts</option><option value="l">links</option></select></label>
+      <label class="chk"><input id="optSlope" type="checkbox" checked> Schrägen und Bögen statt Treppenstufen</label>
+      <label class="chk"><input id="optTile" type="checkbox" checked> Glatte Oberfläche (Fliesen)</label>
+      <label class="chk"><input id="optGlass" type="checkbox" checked> Front- und Heckscheibe getönt</label>
+      <p class="hint">Breite fest 8 Noppen, Räder 24 mm – wie bei den aktuellen Speed-Champions-Autos. Regler-Änderungen setzen manuelle Korrekturen zurück.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span> Seitenansicht korrigieren</h2>
+      <div id="editWrap"><canvas id="edit" width="10" height="10"></canvas></div>
+      <div class="sw" id="sw"></div>
+      <p class="hint">Jede Zeile ist eine Plattenhöhe (3,2 mm). Farbe wählen und klicken/ziehen; das karierte Feld löscht.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="bar">
+        <h2 style="margin:0"><span class="num">4</span> Modell</h2><span class="sp"></span>
+        <span id="stats" class="hint" style="margin:0"></span>
+      </div>
+      <div id="glWarn"></div>
+      <canvas id="view3d"></canvas>
+      <p class="hint">Mit der Maus drehen, mit dem Mausrad zoomen.</p>
+      <div id="modelWarn"></div>
+    </section>
+
+    <section class="card">
+      <div class="bar">
+        <h2 style="margin:0"><span class="num">5</span> Bauanleitung</h2><span class="sp"></span>
+        <button id="sPrev">◀</button><b id="sLabel">–</b><button id="sNext">▶</button>
+        <button id="printBtn" class="primary">Anleitung drucken / PDF</button>
+      </div>
+      <div class="stepGrid" style="margin-top:10px">
+        <canvas id="step3d"></canvas>
+        <div>
+          <canvas id="stepPlan"></canvas>
+          <p class="hint">Draufsicht: neue Teile farbig (Pfeil = Schräge fällt in diese Richtung), Vorhandenes grau.</p>
+          <div id="stepParts"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="bar">
+        <h2 style="margin:0"><span class="num">6</span> Teileliste</h2><span class="sp"></span>
+        <button id="xml">BrickLink-Wunschliste (XML)</button><button id="csv">CSV</button>
+      </div>
+      <div class="scroll" style="margin-top:8px"><table id="parts"></table></div>
+      <p class="hint">Die XML-Datei lässt sich bei BrickLink unter „Wanted List → Upload“ einlesen. Nicht jedes Teil gibt es in jeder Farbe – vor dem Kauf prüfen. Die Teile passen auch zu kompatiblen Klemmbaustein-Marken. Kein offizielles LEGO®-Produkt.</p>
+      <details style="margin-top:10px">
+        <summary>Teilebibliothek für Autos</summary>
+        <p class="hint">Stammt aus den Dateien im Ordner „wissen“. „aktiv“ = wird vom Generator schon automatisch verbaut; „vorgemerkt“ = bekannt, aber noch nicht automatisch eingesetzt; „Nr. ungeprüft“ = Teilenummer noch nicht an einer Quelle bestätigt. Auf schmalen Bildschirmen steht der Status ganz rechts – die Tabelle seitlich wischen.</p>
+        <div class="scroll"><table id="lib"></table></div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<div id="print"></div>
+
+<script src="wissen/farben.js"></script>
+<script src="wissen/teile.js"></script>
+<script src="wissen/techniken.js"></script>
+<script src="wissen/sets.js"></script>
+<script type="module">
+/* ---------- 3D-Bibliothek (optional; ohne Internet bleibt der Rest nutzbar) ---------- */
+let THREE = null, OrbitControls = null, mergeGeometries = null;
+try {
+  THREE = await import("three");
+  ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
+  ({ mergeGeometries } = await import("three/addons/utils/BufferGeometryUtils.js"));
+} catch (e) {
+  document.getElementById("glWarn").innerHTML = `<div class="warn">Die 3D-Darstellung konnte nicht geladen werden (Internetverbindung nötig). Teileliste und Draufsichten funktionieren trotzdem.</div>`;
+}
+
+/* ---------- Stammdaten: kommen aus dem Ordner wissen/ (Regeln dort in LIESMICH.md) ---------- */
+const WI = window.WISSEN || {};
+if (!Array.isArray(WI.teile) || !Array.isArray(WI.farben)) {
+  document.querySelector("main").insertAdjacentHTML("beforebegin", `<div class="warn" style="margin:18px;border-color:#d01012;background:#fde8e8">Die Wissensdateien fehlen oder sind beschädigt (Ordner <b>wissen</b> neben dieser Datei: teile.js, farben.js). Ohne sie kann die App nicht bauen.</div>`);
+  throw new Error("wissen/teile.js oder wissen/farben.js nicht geladen");
+}
+const COLORS = WI.farben, TEILE = WI.teile;
+const BLACK = 1, DGRAY = 7, BEIGE = 8, GLASS = 23;      // Positionen in wissen/farben.js
+if (!Array.isArray(WI.techniken) || !Array.isArray(WI.sets))
+  document.querySelector("main").insertAdjacentHTML("beforebegin", `<div class="warn" style="margin:18px">Im Ordner <b>wissen</b> fehlt techniken.js oder sets.js oder eine davon ist beschädigt. Bauen funktioniert, aber das Wissen ist unvollständig.</div>`);
+const NAME = Object.fromEntries(TEILE.map(t => [t.nr, t.name]));
+const BL = Object.fromEntries(TEILE.map(t => [t.nr, t.bl || t.nr]));   // Bestellnummer bei BrickLink, falls sie abweicht
+// [kurze Seite, lange Seite, Teilenummer] – größte Fläche zuerst; nur Teile, die als app:true freigegeben sind
+const tabelle = art => TEILE.filter(t => t.art === art && t.app && t.b && t.l && t.h === 1 && /^(Platte|Fliese) \d+ × \d+$/.test(t.name))
+  .map(t => [t.b, t.l, t.nr]).sort((p, q) => q[0]*q[1] - p[0]*p[1] || q[0] - p[0]);
+const PLATES = tabelle("platte"), TILES = tabelle("fliese");
+const AXLE = "65635", PIN = "3749", WHEEL = "72206";
+const STUD = 8, PL = 3.2, W = 8;          // mm, mm, Breite in Noppen
+const WHEEL_R = 12, WHEEL_W = 12, WHEEL_Y = 6.1;
+
+/* ---------- Zustand ---------- */
+const S = { ph:{side:null, front:null}, L:20, HT:0, grid:null, fgrid:null, paint:-1, model:null, step:0, steps:[], target:"side" };
+const $ = id => document.getElementById(id);
+const css = (c, k=1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v*k)))).join(",")})`;
+const GREYS = new Set([0, 1, 6, 7]);
+function nearest(r, g, b) {
+  let best = 0, bd = 1e12;
+  const grey = Math.max(r,g,b) - Math.min(r,g,b) < 34;      // fast farblos: nur Weiß/Grau/Schwarz zulassen (Lack-Reflexe!)
+  for (let i = 0; i < COLORS.length; i++) {
+    if (COLORS[i].trans || !COLORS[i].app || (grey && !GREYS.has(i))) continue;
+    const c = COLORS[i].rgb, rm = (r + c[0]) / 2, dr = r-c[0], dg = g-c[1], db = b-c[2];
+    const d = (2 + rm/256)*dr*dr + 4*dg*dg + (2 + (255-rm)/256)*db*db;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- 1. Fotos ---------- */
+function setImage(k, source) {
+  const max = 360, f = Math.min(1, max / Math.max(source.width, source.height));
+  const w = Math.max(8, Math.round(source.width*f)), h = Math.max(8, Math.round(source.height*f));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d", {willReadFrequently:true});
+  x.fillStyle = "#fff"; x.fillRect(0,0,w,h); x.drawImage(source, 0, 0, w, h);
+  S.ph[k] = { img: x.getImageData(0, 0, w, h), mask:null, cv:c, ai: aiMask(c) };
+}
+/* KI-Freistellung: erkennt Fahrzeuge auch vor unruhigem Hintergrund (läuft lokal im Browser) */
+let segmenter = null;
+const VEHICLE = new Set([1, 4, 6, 7, 14, 19]);   // Flugzeug, Boot, Bus, Auto, Motorrad, Zug – exotische Autos landen manchmal in Nachbarklassen
+function aiMask(cv) {
+  if (!segmenter) return null;
+  try {
+    const res = segmenter.segment(cv), cm = res.categoryMask, d = cm.getAsUint8Array(), mw = cm.width, mh = cm.height;
+    const w = cv.width, h = cv.height, out = new Uint8Array(w*h); let n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      if (VEHICLE.has(d[Math.min(mh-1, Math.floor(y*mh/h))*mw + Math.min(mw-1, Math.floor(x*mw/w))])) { out[y*w+x] = 1; n++; }
+    cm.close();
+    return n / (w*h) > .04 ? out : null;
+  } catch (e) { return null; }
+}
+(async () => {
+  const stat = t => { const e = document.getElementById("aiStat"); if (e) e.textContent = t; };
+  try {
+    stat("KI-Freistellung wird geladen …");
+    const base = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    const mp = await import(base + "/vision_bundle.mjs");
+    const fs = await mp.FilesetResolver.forVisionTasks(base + "/wasm");
+    segmenter = await mp.ImageSegmenter.createFromOptions(fs, {
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite", delegate: "CPU" },
+      runningMode: "IMAGE", outputCategoryMask: true, outputConfidenceMasks: false });
+    stat("KI-Freistellung aktiv: Autos werden auch vor unruhigem Hintergrund erkannt. Findet sie nichts, greift die Farb-Methode mit dem Regler „Hintergrund“.");
+    let any = false; for (const k of ["side", "front"]) if (S.ph[k]) { S.ph[k].ai = aiMask(S.ph[k].cv); any = true; }
+    if (any) fromImages();
+  } catch (e) { stat("KI-Freistellung nicht verfügbar (Internet nötig) – es wird nur nach Hintergrundfarbe freigestellt."); }
+})();
+function loadFile(k, f) {
+  if (!f || !f.type.startsWith("image/")) return;
+  const im = new Image();
+  im.onload = () => { setImage(k, im); URL.revokeObjectURL(im.src); fromImages(); };
+  im.src = URL.createObjectURL(f);
+}
+function demo() {
+  let c = document.createElement("canvas"); c.width = 640; c.height = 250;
+  let x = c.getContext("2d");
+  x.fillStyle = "#dfe9f2"; x.fillRect(0,0,640,250);
+  x.fillStyle = "#c81e14"; x.beginPath();
+  x.moveTo(30,178); x.lineTo(30,140); x.quadraticCurveTo(34,118,120,108); x.lineTo(205,60);
+  x.quadraticCurveTo(225,50,260,50); x.lineTo(350,50); x.quadraticCurveTo(395,52,440,96);
+  x.quadraticCurveTo(585,104,612,138); x.lineTo(612,178); x.closePath(); x.fill();
+  x.fillStyle = "#9ecbe8"; x.beginPath(); x.moveTo(160,106); x.lineTo(222,68); x.lineTo(290,68); x.lineTo(290,106); x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(306,68); x.lineTo(352,68); x.lineTo(412,106); x.lineTo(306,106); x.closePath(); x.fill();
+  x.fillStyle = "#f2cd37"; x.fillRect(592,128,20,14);
+  x.fillStyle = "#222"; x.fillRect(30,165,582,13);
+  for (const cx of [135, 505]) {
+    x.fillStyle = "#1c1c1c"; x.beginPath(); x.arc(cx, 172, 46, 0, 7); x.fill();
+    x.fillStyle = "#a0a5a9"; x.beginPath(); x.arc(cx, 172, 24, 0, 7); x.fill();
+  }
+  setImage("side", c);
+  c = document.createElement("canvas"); c.width = 320; c.height = 230; x = c.getContext("2d");
+  x.fillStyle = "#dfe9f2"; x.fillRect(0,0,320,230);
+  x.fillStyle = "#1c1c1c"; x.fillRect(30,150,46,62); x.fillRect(244,150,46,62);
+  x.fillStyle = "#c81e14"; x.beginPath(); x.moveTo(24,185); x.lineTo(24,118); x.quadraticCurveTo(26,100,60,98); x.lineTo(84,52); x.quadraticCurveTo(90,42,110,42);
+  x.lineTo(210,42); x.quadraticCurveTo(230,42,236,52); x.lineTo(260,98); x.quadraticCurveTo(294,100,296,118); x.lineTo(296,185); x.closePath(); x.fill();
+  x.fillStyle = "#9ecbe8"; x.beginPath(); x.moveTo(78,96); x.lineTo(98,54); x.lineTo(222,54); x.lineTo(242,96); x.closePath(); x.fill();
+  x.fillStyle = "#222"; x.fillRect(96,140,128,30);
+  x.fillStyle = "#f2cd37"; x.fillRect(34,116,44,20); x.fillRect(242,116,44,20);
+  setImage("front", c);
+  fromImages();
+}
+
+/* ---------- 2. Freistellen ---------- */
+function segment(k) {
+  const ph = S.ph[k], cv = $("prev_" + k), warn = $("warn_" + k);
+  if (!ph) { cv.width = 10; cv.height = 10; warn.innerHTML = ""; return; }
+  const {width:w, height:h, data:d} = ph.img, n = w*h, tol = +$("tol").value;
+  const samp = [];
+  for (let x = 0; x < w; x++) samp.push(x, x + (h-1)*w);
+  for (let y = 0; y < h; y++) samp.push(y*w, y*w + w-1);
+  let cen = [0, .27, .52, .77].map(f => { const p = samp[Math.floor(f*samp.length)]*4; return [d[p], d[p+1], d[p+2]]; });
+  for (let it = 0; it < 6; it++) {           // Hintergrundfarben aus dem Bildrand (k-means)
+    const acc = cen.map(() => [0,0,0,0]);
+    for (const p of samp) {
+      let b = 0, bd = 1e9;
+      for (let i = 0; i < cen.length; i++) { const c = cen[i], dd = (d[p*4]-c[0])**2 + (d[p*4+1]-c[1])**2 + (d[p*4+2]-c[2])**2; if (dd < bd) { bd = dd; b = i; } }
+      const a = acc[b]; a[0] += d[p*4]; a[1] += d[p*4+1]; a[2] += d[p*4+2]; a[3]++;
+    }
+    cen = cen.map((c,i) => acc[i][3] ? [acc[i][0]/acc[i][3], acc[i][1]/acc[i][3], acc[i][2]/acc[i][3]] : c);
+  }
+  const cand = new Uint8Array(n), t2 = tol*tol;
+  for (let p = 0; p < n; p++) for (const c of cen)
+    if ((d[p*4]-c[0])**2 + (d[p*4+1]-c[1])**2 + (d[p*4+2]-c[2])**2 < t2) { cand[p] = 1; break; }
+  const bg = new Uint8Array(n), q = new Int32Array(n); let qh = 0, qt = 0;
+  for (const p of samp) if (cand[p] && !bg[p]) { bg[p] = 1; q[qt++] = p; }
+  const grow = (lab, ok) => { while (qh < qt) { const p = q[qh++], x = p % w;
+    if (x > 0   && ok(p-1) && !lab[p-1]) { lab[p-1] = lab[p]; q[qt++] = p-1; }
+    if (x < w-1 && ok(p+1) && !lab[p+1]) { lab[p+1] = lab[p]; q[qt++] = p+1; }
+    if (p >= w  && ok(p-w) && !lab[p-w]) { lab[p-w] = lab[p]; q[qt++] = p-w; }
+    if (p < n-w && ok(p+w) && !lab[p+w]) { lab[p+w] = lab[p]; q[qt++] = p+w; } } };
+  grow(bg, p => cand[p]);
+  // KI-Maske hat Vorrang – außer der Bildrand ist völlig einfarbig (Zeichnung, freigestelltes Bild): dann ist die Farb-Methode genauer
+  let flat = true;
+  for (let ch = 0; ch < 3; ch++) { let s = 0, s2 = 0; for (const p of samp) { const v = d[p*4+ch]; s += v; s2 += v*v; } const mu = s/samp.length; if (Math.sqrt(Math.max(0, s2/samp.length - mu*mu)) > 7) flat = false; }
+  if (ph.ai && !flat) for (let p = 0; p < n; p++) bg[p] = ph.ai[p] ? 0 : 1;
+  const lab = new Int32Array(n); let best = 0, bestN = 0, id = 0;      // größtes Objekt behalten
+  for (let p = 0; p < n; p++) if (!bg[p] && !lab[p]) {
+    id++; lab[p] = id; qh = qt = 0; q[qt++] = p; grow(lab, i => !bg[i]);
+    if (qt > bestN) { bestN = qt; best = id; }
+  }
+  const mask = new Uint8Array(n);
+  for (let p = 0; p < n; p++) mask[p] = lab[p] === best && best ? 1 : 0;
+  ph.mask = mask;
+  const frac = bestN / n;
+  warn.innerHTML = frac < .03 ? `<div class="warn">Kaum ein Objekt erkannt – „Hintergrund“ kleiner stellen.</div>`
+    : frac > .9 ? `<div class="warn">Fast alles gilt als Auto – „Hintergrund“ größer stellen oder ruhigeren Hintergrund wählen.</div>` : "";
+  cv.width = w; cv.height = h;
+  const out = new ImageData(new Uint8ClampedArray(d), w, h);
+  for (let p = 0; p < n; p++) if (!mask[p]) for (let i = 0; i < 3; i++) out.data[p*4+i] = out.data[p*4+i]*.18 + 210;
+  cv.getContext("2d").putImageData(out, 0, 0);
+}
+
+/* ---------- 3. Raster: Spalten = Noppen, Zeilen = Plattenhöhen ---------- */
+function gridFrom(ph, cols, rows) {
+  const {width:w, height:h, data:d} = ph.img, m = ph.mask;
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y*w+x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const bw = x1-x0+1, bh = y1-y0+1, cw = bw / cols;
+  if (!rows) rows = Math.max(6, Math.min(60, Math.round(bh / (cw * PL/STUD))));
+  const chh = bh / rows, g = new Int16Array(cols*rows).fill(-1), pal = new Int8Array(w*h).fill(-1);
+  // Farben bündeln: Pixel des Autos in wenige Gruppen teilen (Schatten und Reflexe fallen zusammen), jede Gruppe wird eine Steinfarbe
+  const K = +$("ncol").value, fgp = []; for (let p = 0; p < w*h; p++) if (m[p]) fgp.push(p);
+  const smp = fgp.filter((_, i) => i % Math.max(1, Math.floor(fgp.length/3000)) === 0), col = p => [d[p*4], d[p*4+1], d[p*4+2]];
+  // Abstand: Helligkeit zählt weniger als Farbton, damit Glanzlichter und Schatten auf dem Lack nicht als eigene Farben gelten
+  const d2 = (a, b) => { const ya = .3*a[0] + .59*a[1] + .11*a[2], yb = .3*b[0] + .59*b[1] + .11*b[2];
+    return (.45*(ya-yb))**2 + ((a[0]-ya)-(b[0]-yb))**2 + ((a[2]-ya)-(b[2]-yb))**2; };
+  let cen = [smp.reduce((a,p) => { const c = col(p); return [a[0]+c[0]/smp.length, a[1]+c[1]/smp.length, a[2]+c[2]/smp.length]; }, [0,0,0])];
+  while (cen.length < K) { let bp = smp[0], bd = -1; for (const p of smp) { const c = col(p), dd = Math.min(...cen.map(q => d2(c,q))); if (dd > bd) { bd = dd; bp = p; } } cen.push(col(bp)); }
+  const near = c => { let b = 0, bd = 1e12; for (let i = 0; i < cen.length; i++) { const dd = d2(c, cen[i]); if (dd < bd) { bd = dd; b = i; } } return b; };
+  for (let it = 0; it < 8; it++) { const acc = cen.map(() => [0,0,0,0]);
+    for (const p of smp) { const c = col(p), a = acc[near(c)]; a[0] += c[0]; a[1] += c[1]; a[2] += c[2]; a[3]++; }
+    cen = cen.map((c,i) => acc[i][3] ? [acc[i][0]/acc[i][3], acc[i][1]/acc[i][3], acc[i][2]/acc[i][3]] : c); }
+  const cenCol = cen.map(c => nearest(c[0], c[1], c[2]));
+  for (let r = 0; r < rows; r++) for (let x = 0; x < cols; x++) {
+    const xa = Math.floor(x0 + x*cw), xb = Math.max(xa+1, Math.floor(x0 + (x+1)*cw));
+    const yb = Math.ceil(y1 + 1 - r*chh), ya = Math.min(yb-1, Math.ceil(y1 + 1 - (r+1)*chh));
+    let fg = 0, tot = 0; const votes = new Map();
+    for (let y = Math.max(0,ya); y < Math.min(h,yb); y++) for (let xx = xa; xx < Math.min(w,xb); xx++) {
+      tot++; const p = y*w+xx; if (m[p]) { fg++; const c = pal[p] >= 0 ? pal[p] : (pal[p] = cenCol[near(col(p))]); votes.set(c, (votes.get(c)||0)+1); }
+    }
+    if (tot && fg/tot >= .42) g[r*cols+x] = [...votes.entries()].sort((a,b) => b[1]-a[1])[0][0];
+  }
+  // einzelne Ausreißer-Zellen an die Umgebung angleichen
+  const src = g.slice();
+  for (let r = 0; r < rows; r++) for (let x = 0; x < cols; x++) { const c = src[r*cols+x]; if (c < 0) continue; const nb = new Map();
+    for (let dr = -1; dr <= 1; dr++) for (let dx = -1; dx <= 1; dx++) { if (!dr && !dx) continue; const rr = r+dr, xx = x+dx; if (rr < 0 || rr >= rows || xx < 0 || xx >= cols) continue; const v = src[rr*cols+xx]; if (v >= 0) nb.set(v, (nb.get(v)||0)+1); }
+    const top = [...nb.entries()].sort((a,b) => b[1]-a[1])[0]; if (top && (nb.get(c)||0) <= 1 && top[1] >= 4) g[r*cols+x] = top[0]; }
+  return { g, rows };
+}
+
+/* ---------- 4. 3D-Modell ---------- */
+function buildModel() {
+  S.model = null;
+  const L = S.L, HT = S.HT, g = S.grid;
+  if (!g || !HT || !g.some(v => v >= 0)) return;
+  // Räder: Stellen, an denen die Silhouette den Boden berührt
+  let runs = [], found = false;
+  for (const both of [false, true]) { if (found) break; runs = []; let st = -1;
+    for (let x = 0; x <= L; x++) { const f = x < L && (g[x] >= 0 || (both && g[L+x] >= 0)); if (f && st < 0) st = x; if (!f && st >= 0) { runs.push([st, x]); st = -1; } }
+    found = runs.length >= 2 && runs.length <= 3 && runs.every(r => r[1]-r[0] <= L*.4); }
+  let cxs = found ? [runs[0], runs[runs.length-1]].map(r => Math.round((r[0]+r[1])/2)) : [Math.round(L*.2), Math.round(L*.8)];
+  cxs = cxs.map(c => Math.max(2, Math.min(L-2, c)));
+  // Bodenfreiheit: unterste gefüllte Zeile außerhalb der Räder
+  const lows = [];
+  for (let x = 0; x < L; x++) { if (cxs.some(c => Math.abs(x + .5 - c) <= 2.5)) continue; for (let r = 0; r < HT; r++) if (g[r*L+x] >= 0) { lows.push(r); break; } }
+  lows.sort((a,b) => a-b);
+  const clr = Math.min(Math.floor(HT*.3), lows.length ? lows[lows.length >> 1] : 0);
+  const sc = (x,y) => (y+clr < HT) ? g[(y+clr)*L+x] : -1;
+  const sideTop = []; let Hmax = 0;
+  for (let x = 0; x < L; x++) { let t = 0; for (let r = HT-1; r >= clr; r--) if (g[r*L+x] >= 0) { t = r+1-clr; break; } sideTop.push(t); Hmax = Math.max(Hmax, t); }
+  if (Hmax < 3) return;
+  const cnt = new Map(); for (let x = 0; x < L; x++) for (let y = 0; y < sideTop[x]; y++) { const c = sc(x,y); if (c >= 0) cnt.set(c, (cnt.get(c)||0)+1); }
+  const main = [...cnt.entries()].sort((a,b) => b[1]-a[1])[0][0];
+  // Breitenprofil: aus dem Frontfoto, sonst eine typische Autoform
+  let ft, fg = S.fgrid;
+  if (fg) {
+    ft = []; for (let z = 0; z < W; z++) { let t = 0; for (let r = HT-1; r >= 0; r--) if (fg[r*W+z] >= 0) { t = r+1; break; } ft.push(Math.max(0, t - clr)); }
+    for (let z = 0; z < W/2; z++) { const v = Math.round((ft[z] + ft[W-1-z]) / 2); ft[z] = ft[W-1-z] = v; }   // symmetrisch
+    const fm = Math.max(...ft); if (fm < 3) ft = null; else ft = ft.map(v => Math.max(2, Math.round(v * Hmax / fm)));
+  }
+  const shoulderDefault = Math.max(4, Math.round(Hmax*.6));
+  if (!ft) ft = [shoulderDefault, Hmax, Hmax, Hmax, Hmax, Hmax, Hmax, shoulderDefault];
+  const shoulder = ft[0];
+  const HY = Hmax + 3, cells = new Int16Array(L*HY*W).fill(-1), fixed = new Uint8Array(L*HY*W);
+  const I = (x,y,z) => (y*W + z)*L + x, inb = (x,y,z) => x >= 0 && x < L && y >= 0 && y < HY && z >= 0 && z < W;
+  const at = (x,y,z) => inb(x,y,z) ? cells[I(x,y,z)] : -1;
+  for (let x = 0; x < L; x++) for (let z = 0; z < W; z++) { const t = Math.min(sideTop[x], ft[z]); for (let y = 0; y < t; y++) { const c = sc(x,y); cells[I(x,y,z)] = c >= 0 ? c : main; } }
+  // Farben der Nase aus dem Frontfoto
+  if (fg) { const right = $("face").value === "r";
+    for (let z = 0; z < W; z++) for (let y = 0; y < HY; y++) { const c = (y+clr < HT) ? fg[(y+clr)*W+z] : -1; if (c < 0) continue;
+      for (let i = 0; i < L; i++) { const x = right ? L-1-i : i; if (cells[I(x,y,z)] >= 0) { if (i < L*.45) cells[I(x,y,z)] = c; break; } } } }
+  // Radkästen und Achssteine
+  const wheels = [];
+  for (const c of cxs) {
+    for (let x = 0; x < L; x++) for (let y = 0; y < HY; y++)
+      if (Math.hypot((x+.5)*STUD - c*STUD, (y+.5)*PL - WHEEL_Y) < WHEEL_R + 1.8) { cells[I(x,y,0)] = -1; cells[I(x,y,W-1)] = -1; }
+    for (const x of [c-1, c]) for (let z = 1; z < W-1; z++) for (let y = 0; y < 4; y++) { cells[I(x,y,z)] = DGRAY; fixed[I(x,y,z)] = 1; }
+    wheels.push({cx:c});
+  }
+  const top = (x,z) => { if (x < 0 || x >= L || z < 0 || z >= W) return 0; for (let y = HY-1; y >= 0; y--) if (cells[I(x,y,z)] >= 0) return y+1; return 0; };
+  const T = []; for (let x = 0; x < L; x++) { T.push([]); for (let z = 0; z < W; z++) T[x].push(top(x,z)); }
+  const tp = (x,z) => (x < 0 || x >= L || z < 0 || z >= W) ? 0 : T[x][z];
+
+  const owner = new Int32Array(cells.length).fill(-1); let parts = [];
+  const put = p => { const id = parts.length; parts.push(p); for (let a = 0; a < p.dx; a++) for (let b = 0; b < p.dz; b++) for (let k = 0; k < p.h; k++) owner[I(p.x+a, p.y+k, p.z+b)] = id; };
+  for (const w of wheels) put({x:w.cx-1, y:0, z:1, dx:2, dz:6, h:4, color:DGRAY, part:AXLE, kind:"axle"});
+
+  // Schrägen und Bögen auf Stufen setzen
+  const slopeAt = new Uint8Array(L*W), SA = (x,z) => z*L + x; let sl = [];
+  if ($("optSlope").checked) {
+    const glass = $("optGlass").checked;
+    for (let z = 0; z < W; z++) for (let x = 0; x < L; x++) {          // in Fahrtrichtung
+      const t = T[x][z]; if (!t || slopeAt[SA(x,z)]) continue;
+      const a = tp(x-1,z) - t, b = tp(x+1,z) - t, s = Math.max(a, b); if (s < 2 || Math.min(a,b) >= 2) continue;
+      const dir = a >= b ? 1 : -1, xh = x - dir, x2 = x + dir; let n = 1;
+      if (s === 2 && x2 >= 0 && x2 < L && T[x2][z] === t && !slopeAt[SA(x2,z)] && tp(x2+dir, z) <= t) n = 2;
+      const isGlass = glass && z >= 1 && z <= W-2 && t >= shoulder - 1 && sideTop[xh] > shoulder;
+      const col = isGlass ? GLASS : (at(xh,t,z) >= 0 ? at(xh,t,z) : main);
+      sl.push({x: n === 2 ? Math.min(x,x2) : x, z, dx:n, dz:1, y:t, h:2, n, dirx:dir, dirz:0, color:col, kind:"slope"});
+      slopeAt[SA(x,z)] = 1; if (n === 2) slopeAt[SA(x2,z)] = 1;
+    }
+    for (let x = 0; x < L; x++) for (let z = 0; z < W; z++) {          // zur Seite
+      const t = T[x][z]; if (!t || slopeAt[SA(x,z)]) continue;
+      const a = tp(x,z-1) - t, b = tp(x,z+1) - t, s = Math.max(a, b); if (s < 2 || Math.min(a,b) >= 2) continue;
+      const dir = a >= b ? 1 : -1, zh = z - dir;
+      sl.push({x, z, dx:1, dz:1, y:t, h:2, n:1, dirx:0, dirz:dir, color: at(x,t,zh) >= 0 ? at(x,t,zh) : main, kind:"slope"});
+      slopeAt[SA(x,z)] = 1;
+    }
+    // nebeneinanderliegende gleiche Schrägen zu 2 breiten Teilen zusammenfassen
+    const used = new Set(), key = p => [p.x,p.z,p.y,p.n,p.dirx,p.dirz,p.color].join(","), idx = new Map(sl.map((p,i) => [key(p), i]));
+    const merged = [];
+    sl.forEach((p,i) => { if (used.has(i)) return; used.add(i);
+      const q = p.dirx ? {...p, z:p.z+1} : {...p, x:p.x+1}, j = idx.get(key(q));
+      if (j != null && !used.has(j)) { used.add(j); if (p.dirx) p.dz = 2; else p.dx = 2; }
+      const wide = (p.dirx ? p.dz : p.dx) === 2;
+      p.part = p.n === 2 ? (wide ? "15068" : "11477") : (wide ? "85984" : "54200"); merged.push(p); });
+    sl = merged;
+  }
+  // Fliesen: oberste Lage jeder Säule ohne Schräge
+  const tile = new Uint8Array(cells.length);
+  if ($("optTile").checked) for (let x = 0; x < L; x++) for (let z = 0; z < W; z++) { const t = T[x][z]; if (t && !slopeAt[SA(x,z)] && !fixed[I(x,t-1,z)]) tile[I(x,t-1,z)] = 1; }
+
+  // Steine, Platten und Fliesen legen
+  const inner = new Uint8Array(cells.length);
+  for (let x = 0; x < L; x++) for (let y = 0; y < HY; y++) for (let z = 0; z < W; z++)
+    if (cells[I(x,y,z)] >= 0 && at(x-1,y,z) >= 0 && at(x+1,y,z) >= 0 && at(x,y,z-1) >= 0 && at(x,y,z+1) >= 0 && at(x,y-1,z) >= 0 && at(x,y+1,z) >= 0) inner[I(x,y,z)] = 1;
+  const fit = (x,y,z,dx,dz,h,wantTile) => { let col = -1;
+    for (let a = 0; a < dx; a++) for (let b = 0; b < dz; b++) for (let k = 0; k < h; k++) {
+      if (!inb(x+a,y+k,z+b)) return -2; const i = I(x+a,y+k,z+b);
+      if (cells[i] < 0 || owner[i] >= 0 || fixed[i] || !!tile[i] !== wantTile) return -2;
+      if (!inner[i]) { if (col < 0) col = cells[i]; else if (col !== cells[i]) return -2; }
+    } return col < 0 ? main : col; };
+  // Verbund: jedes neue Teil soll möglichst mehrere bisher getrennte Stapel darunter zusammenklammern
+  const up = [], ufind = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  const under = (x,y,z,dx,dz) => { const ps = new Set(); if (y > 0) for (let a = 0; a < dx; a++) for (let b = 0; b < dz; b++) { const o = owner[I(x+a,y-1,z+b)]; if (o >= 0) ps.add(o); } return ps; };
+  const place = p => { const ps = under(p.x,p.y,p.z,p.dx,p.dz), id = parts.length; put(p); while (up.length <= id) up.push(up.length); for (const o of ps) up[ufind(o)] = ufind(id); };
+  parts.forEach((_,i) => up.push(i));
+  const choose = (x,y,z,opts) => { let bestC = null;
+    for (const [table,h,kind] of opts) for (const [a,b,part] of table) {
+      const tries = a === b ? [[a,b]] : (y % 2 ? [[a,b],[b,a]] : [[b,a],[a,b]]);
+      tries.forEach(([dx,dz], ti) => { for (let ox = 0; ox < dx; ox++) for (let oz = 0; oz < dz; oz++) {   // Teil darf die Zelle an beliebiger Stelle überdecken
+        const px = x-ox, pz = z-oz, c = fit(px,y,pz,dx,dz,h,kind === "tile"); if (c < 0) continue;
+        const ps = under(px,y,pz,dx,dz), cs = new Set([...ps].map(o => ufind(o)));
+        const score = a*b*h + 20*Math.max(0, cs.size-1) + 1.5*Math.max(0, ps.size-1) - ti*.1;
+        if (!bestC || score > bestC.score) bestC = {x:px,y,z:pz,dx,dz,h,color:c,part,kind,score}; } });
+    } return bestC; };
+  for (let y = 0; y < HY; y++) {
+    // zuerst alle Teile setzen, die getrennte Stapel verbinden – egal wo in der Lage
+    for (let guard = 0; y > 0 && guard < 200; guard++) { let b = null;
+      for (let z = 0; z < W; z++) for (let x = 0; x < L; x++) { const i = I(x,y,z); if (cells[i] < 0 || owner[i] >= 0) continue;
+        for (const [table,h,kind] of tile[i] ? [[TILES,1,"tile"]] : [[PLATES,1,"plate"]]) for (const [a,bb,part] of table) for (const [dx,dz] of a === bb ? [[a,bb]] : [[a,bb],[bb,a]]) {
+          const c = fit(x,y,z,dx,dz,h,kind === "tile"); if (c < 0) continue;
+          const n = new Set([...under(x,y,z,dx,dz)].map(o => ufind(o))).size; if (n < 2) continue;
+          const score = n*100 + a*bb; if (!b || score > b.score) b = {x,y,z,dx,dz,h,color:c,part,kind,score}; } }
+      if (!b) break; delete b.score; place(b); }
+    for (let z = 0; z < W; z++) for (let x = 0; x < L; x++) {
+    const i = I(x,y,z); if (cells[i] < 0 || owner[i] >= 0) continue;
+    const c = choose(x,y,z, tile[i] ? [[TILES,1,"tile"]] : [[PLATES,1,"plate"]]);   /* nur Platten: so kann jede Lage die darunter verklammern */ delete c.score; place(c);
+  } }
+  for (const p of sl) put(p);
+
+  // Teile ohne Verbindung zum Hauptkörper weglassen
+  const par = parts.map((_,i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+  parts.forEach((p,i) => { const yt = p.y + p.h; if (yt >= HY) return;
+    for (let a = 0; a < p.dx; a++) for (let b = 0; b < p.dz; b++) { const o = owner[I(p.x+a, yt, p.z+b)]; if (o >= 0) par[find(i)] = find(o); } });
+  const size = new Map(); parts.forEach((p,i) => { const f = find(i); size.set(f, (size.get(f)||0) + p.dx*p.dz*p.h); });
+  const root = [...size.entries()].sort((a,b) => b[1]-a[1])[0][0];
+  let dropped = 0; parts = parts.filter((p,i) => find(i) === root || (dropped++, false));
+  S.model = { L, HY, parts, wheels, dropped, wheelsFound: found };
+}
+
+/* ---------- Teilelisten ---------- */
+const partName = p => NAME[p.part] || ("Teil " + p.part);
+function tally(list) {
+  const m = new Map();
+  for (const p of list) { const k = p.part + "|" + p.color, e = m.get(k); if (e) e.n += p.n || 1; else m.set(k, {part:p.part, color:p.color, name:p.name, n:p.n || 1}); }
+  return [...m.values()].sort((a,b) => b.n - a.n || a.part.localeCompare(b.part));
+}
+const asParts = ps => ps.map(p => ({part:p.part, color:p.color, name:partName(p)}));
+const wheelParts = M => M.wheels.length ? [{part:PIN, color:BEIGE, name:NAME[PIN], n:M.wheels.length*2}, {part:WHEEL, color:BLACK, name:NAME[WHEEL], n:M.wheels.length*2}] : [];
+const chip = c => `<span class="chip" style="background:${css(COLORS[c].rgb)}"></span>`;
+const allParts = () => S.model ? tally([...asParts(S.model.parts), ...wheelParts(S.model)]) : [];
+const stepParts = st => tally(st.wheels ? wheelParts(S.model) : asParts(S.model.parts.filter(p => p.y === st.y)));
+const partsHtml = list => list.map(p => `<span>${chip(p.color)}<b>${p.n}×</b> ${p.name} <small style="color:#667085">${p.part}</small></span>`).join("");
+
+/* ---------- 3D-Darstellung ---------- */
+function slopeGeo(p) {
+  const along = p.dirx ? p.dx : p.dz, wide = p.dirx ? p.dz : p.dx, len = along*STUD - .3, wid = wide*STUD - .3, hh = 2*PL;
+  const s = new THREE.Shape(); s.moveTo(0,0); s.lineTo(len,0); s.lineTo(len,.9);
+  if (p.n === 2) s.quadraticCurveTo(len*.6, hh, 0, hh); else s.lineTo(0, hh);
+  s.lineTo(0,0);
+  const g = new THREE.ExtrudeGeometry(s, {depth:wid, bevelEnabled:false, curveSegments:8});
+  g.translate(-len/2, 0, -wid/2);
+  g.rotateY(p.dirx === 1 ? 0 : p.dirx === -1 ? Math.PI : p.dirz === 1 ? -Math.PI/2 : Math.PI/2);
+  g.translate((p.x + p.dx/2)*STUD, p.y*PL, (p.z + p.dz/2)*STUD);
+  return g;
+}
+function buildGroup(M, o) {
+  const grp = new THREE.Group(), acc = new Map(), ed = [];
+  const add = (key, g) => { if (!acc.has(key)) acc.set(key, []); acc.get(key).push(g.index ? g.toNonIndexed() : g); };
+  for (const p of M.parts) {
+    if (o.upTo != null && p.y > o.upTo) continue;
+    const old = o.hl != null && p.y < o.hl, key = p.color + (old ? "o" : "n");
+    if (p.kind === "slope") { add(key, slopeGeo(p)); continue; }
+    const w = p.dx*STUD, d = p.dz*STUD, hh = p.h*PL, x0 = p.x*STUD, y0 = p.y*PL, z0 = p.z*STUD;
+    add(key, new THREE.BoxGeometry(w-.3, hh-.06, d-.3).translate(x0+w/2, y0+hh/2, z0+d/2));
+    const X = [x0+.15, x0+w-.15], Y = [y0, y0+hh], Z = [z0+.15, z0+d-.15];
+    for (const a of [0,1]) for (const b of [0,1]) {
+      ed.push(X[0],Y[a],Z[b], X[1],Y[a],Z[b],  X[a],Y[0],Z[b], X[a],Y[1],Z[b],  X[a],Y[b],Z[0], X[a],Y[b],Z[1]);
+    }
+    if (p.kind !== "tile") for (let a = 0; a < p.dx; a++) for (let b = 0; b < p.dz; b++)
+      add(key, new THREE.CylinderGeometry(2.4, 2.4, 1.7, 14).translate(x0 + (a+.5)*STUD, y0 + hh + .85, z0 + (b+.5)*STUD));
+  }
+  for (const [key, list] of acc) {
+    const ci = parseInt(key), old = key.endsWith("o"), c = COLORS[ci];
+    let rgb = c.rgb.map(v => v/255); if (old) rgb = rgb.map(v => v + (.93 - v)*.62);
+    const mat = new THREE.MeshStandardMaterial({color: new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace), roughness:.42, metalness:0});
+    if (c.trans) { mat.transparent = true; mat.opacity = old ? .35 : .72; }
+    grp.add(new THREE.Mesh(mergeGeometries(list), mat));
+    list.forEach(g => g.dispose());
+  }
+  const eg = new THREE.BufferGeometry(); eg.setAttribute("position", new THREE.Float32BufferAttribute(ed, 3));
+  grp.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({color:0x000000, transparent:true, opacity:.22})));
+  if (o.wheels) for (const w of M.wheels) for (const zc of [WHEEL_W/2 - 1, W*STUD - WHEEL_W/2 + 1]) {
+    const tyre = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, WHEEL_W, 40).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x1b1b1b, roughness:.85}));
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_R*.66, WHEEL_R*.66, WHEEL_W + .6, 32).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0xb4b8bc, roughness:.3, metalness:.4}));
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_R*.2, WHEEL_R*.2, WHEEL_W + 1.2, 16).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x55585c}));
+    for (const m of [tyre, rim, hub]) { m.position.set(w.cx*STUD, WHEEL_Y, zc); grp.add(m); }
+  }
+  return grp;
+}
+class View {
+  constructor(cv) {
+    this.cv = cv;
+    this.r = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true, preserveDrawingBuffer:true});
+    this.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(28, 1, 10, 6000);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8f8f, 1.5));
+    const d = new THREE.DirectionalLight(0xffffff, 2.0); d.position.set(.6, 2.2, 1.5); this.scene.add(d);
+    const d2 = new THREE.DirectionalLight(0xffffff, .6); d2.position.set(-1.5, .8, -1); this.scene.add(d2);
+    this.ctl = new OrbitControls(this.cam, cv); this.ctl.addEventListener("change", () => this.draw());
+  }
+  draw() { const w = this.cv.clientWidth, h = this.cv.clientHeight; if (!w || !h) return;
+    this.r.setSize(w, h, false); this.cam.aspect = w/h; this.cam.updateProjectionMatrix(); this.r.render(this.scene, this.cam); }
+  show(M, o) {
+    if (this.g) { this.scene.remove(this.g); this.g.traverse(n => { n.geometry && n.geometry.dispose(); n.material && n.material.dispose(); }); this.g = null; }
+    if (M) { this.g = buildGroup(M, o); this.scene.add(this.g);
+      const k = M.L + "x" + M.HY; if (this.key !== k) { this.key = k;
+        const c = new THREE.Vector3(M.L*STUD/2, M.HY*PL*.4, W*STUD/2), dist = M.L*STUD*2.5;
+        this.cam.position.copy(c).add(new THREE.Vector3(.75, .5, 1).normalize().multiplyScalar(dist)); this.ctl.target.copy(c); this.ctl.update(); } }
+    this.draw();
+  }
+  shot() { this.draw(); return this.cv.toDataURL("image/png"); }
+}
+const view = THREE ? new View($("view3d")) : null, stepView = THREE ? new View($("step3d")) : null;
+
+/* ---------- Draufsicht eines Bauschritts ---------- */
+function renderPlan(cv, M, y, o = {}) {
+  const dpr = window.devicePixelRatio || 1, cw = o.w || cv.clientWidth, ch = o.h || cv.clientHeight;
+  cv.width = cw*dpr; cv.height = ch*dpr;
+  const g = cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,cw,ch);
+  if (!M || y == null) return;
+  const s = Math.min((cw-12)/M.L, (ch-12)/W), ox = (cw - s*M.L)/2, oy = (ch - s*W)/2;
+  for (const p of M.parts) { if (p.y >= y) continue; g.fillStyle = "#e4e4e4"; g.fillRect(ox + p.x*s, oy + p.z*s, p.dx*s, p.dz*s); }
+  for (const p of M.parts) { if (p.y !== y) continue;
+    const x = ox + p.x*s, z = oy + p.z*s, w = p.dx*s, d = p.dz*s;
+    g.fillStyle = css(COLORS[p.color].rgb); g.fillRect(x, z, w, d); g.strokeStyle = "rgba(0,0,0,.6)"; g.lineWidth = 1; g.strokeRect(x+.5, z+.5, w-1, d-1);
+    const light = COLORS[p.color].rgb[0] + COLORS[p.color].rgb[1] + COLORS[p.color].rgb[2] < 300; g.strokeStyle = g.fillStyle = light ? "rgba(255,255,255,.8)" : "rgba(0,0,0,.55)";
+    if (p.kind === "slope") { const cx = x + w/2, cz = z + d/2, a = Math.min(w,d)*.3, ux = p.dirx, uz = p.dirz;
+      g.beginPath(); g.moveTo(cx + ux*a, cz + uz*a); g.lineTo(cx - ux*a + uz*a*.7, cz - uz*a + ux*a*.7); g.lineTo(cx - ux*a - uz*a*.7, cz - uz*a - ux*a*.7); g.closePath(); g.fill(); }
+    else if (p.kind !== "tile") for (let a = 0; a < p.dx; a++) for (let b = 0; b < p.dz; b++) { g.beginPath(); g.arc(x + (a+.5)*s, z + (b+.5)*s, s*.27, 0, 7); g.stroke(); }
+  }
+}
+
+/* ---------- Editor ---------- */
+function drawEditor() {
+  const cv = $("edit"), L = S.L, H = S.HT; if (!H || !S.grid) { cv.width = cv.height = 10; return; }
+  const sx = Math.max(8, Math.min(16, Math.floor(330/L))), sy = Math.max(4, Math.round(sx*PL/STUD)); cv.width = L*sx; cv.height = H*sy; cv.dataset.sx = sx; cv.dataset.sy = sy;
+  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0,0,cv.width,cv.height);
+  for (let r = 0; r < H; r++) for (let x = 0; x < L; x++) {
+    const c = S.grid[r*L+x]; if (c >= 0) { g.fillStyle = css(COLORS[c].rgb); g.fillRect(x*sx, (H-1-r)*sy, sx, sy); }
+    g.strokeStyle = "rgba(0,0,0,.1)"; g.strokeRect(x*sx+.5, (H-1-r)*sy+.5, sx, sy);
+  }
+}
+function buildSwatches() {
+  $("sw").innerHTML = `<i class="erase" data-c="-1" title="löschen"></i>` + COLORS.map((c,i) => (c.trans || !c.app) ? "" : `<i data-c="${i}" title="${c.de}" style="background:${css(c.rgb)}"></i>`).join("");
+  const mark = () => $("sw").querySelectorAll("i").forEach(e => e.classList.toggle("on", +e.dataset.c === S.paint));
+  $("sw").onclick = e => { if (e.target.dataset.c != null) { S.paint = +e.target.dataset.c; mark(); } };
+  mark();
+}
+function paintAt(e) {
+  const cv = $("edit"), b = cv.getBoundingClientRect(), k = b.width / cv.width;
+  const x = Math.floor((e.clientX - b.left)/(cv.dataset.sx*k)), r = S.HT - 1 - Math.floor((e.clientY - b.top)/(cv.dataset.sy*k));
+  if (!S.grid || x < 0 || x >= S.L || r < 0 || r >= S.HT || S.grid[r*S.L+x] === S.paint) return;
+  S.grid[r*S.L+x] = S.paint; drawEditor(); fromGrid();
+}
+
+/* ---------- Ablauf ---------- */
+function fromImages() {
+  segment("side"); segment("front");
+  const a = S.ph.side && gridFrom(S.ph.side, S.L, 0);
+  S.grid = a ? a.g : null; S.HT = a ? a.rows : 0;
+  const f = a && S.ph.front && gridFrom(S.ph.front, W, S.HT); S.fgrid = f ? f.g : null;
+  drawEditor(); fromGrid();
+}
+function fromGrid() {
+  buildModel(); const M = S.model; S.steps = [];
+  if (M) { [...new Set(M.parts.map(p => p.y))].sort((a,b) => a-b).forEach(y => S.steps.push({y})); if (M.wheels.length) S.steps.push({wheels:true}); }
+  S.step = Math.min(S.step, Math.max(0, S.steps.length-1));
+  renderAll();
+}
+function renderAll() {
+  const M = S.model;
+  if (view) view.show(M, {wheels:true});
+  const parts = allParts(), total = parts.reduce((a,p) => a + p.n, 0);
+  $("stats").textContent = M ? `${total} Teile · ${(M.L*.8).toFixed(0)} × 6,4 × ${((M.HY-1)*.32).toFixed(1).replace(".", ",")} cm` : "Noch kein Modell – Seitenfoto laden";
+  $("modelWarn").innerHTML = !M ? "" :
+    (M.wheelsFound ? "" : `<div class="warn">Räder im Seitenfoto nicht eindeutig gefunden – Achsen wurden an Standardpositionen gesetzt.</div>`) +
+    (S.fgrid ? "" : `<div class="warn">Ohne Frontfoto wird für die Breite eine typische Autoform angenommen.</div>`) +
+    (M.dropped ? `<div class="warn">${M.dropped} Teil(e) ohne Halt wurden weggelassen.</div>` : "");
+  $("parts").innerHTML = `<tr><th>Anzahl</th><th>Teil</th><th>Nr.</th><th>Farbe</th></tr>` +
+    parts.map(p => `<tr><td class="n">${p.n}</td><td>${p.name}</td><td>${p.part}</td><td>${chip(p.color)}${COLORS[p.color].de}</td></tr>`).join("");
+  renderStep();
+}
+function showStep(st) { if (stepView) stepView.show(S.model, st.wheels ? {wheels:true} : {upTo:st.y, hl:st.y}); }
+function renderStep() {
+  const M = S.model, st = S.steps[S.step];
+  $("sPrev").disabled = !st || S.step === 0; $("sNext").disabled = !st || S.step >= S.steps.length-1;
+  if (!st) { $("sLabel").textContent = "–"; if (stepView) stepView.show(null); renderPlan($("stepPlan"), null); $("stepParts").innerHTML = ""; return; }
+  $("sLabel").textContent = `Schritt ${S.step+1} / ${S.steps.length}` + (st.wheels ? " · Räder" : "");
+  showStep(st); renderPlan($("stepPlan"), M, st.wheels ? null : st.y);
+  $("stepParts").innerHTML = partsHtml(stepParts(st)) + (st.wheels ? `<span style="flex-basis:100%">Je einen Achspin mit dem Kreuz-Ende seitlich in die Achssteine stecken, dann die Räder aufdrücken.</span>` : "");
+}
+function printAll() {
+  const M = S.model; if (!M) return;
+  const c2 = document.createElement("canvas"), all = allParts();
+  let h = `<h1>Bauanleitung</h1>${view ? `<img src="${view.shot()}" style="width:120mm">` : ""}<h2>Teileliste (${all.reduce((a,p) => a+p.n, 0)} Teile)</h2><div style="font-size:11px;display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:10px">${partsHtml(all)}</div>`;
+  S.steps.forEach((st, i) => {
+    showStep(st); const img = stepView ? `<img src="${stepView.shot()}">` : "";
+    renderPlan(c2, M, st.wheels ? null : st.y, {w:420, h:170});
+    h += `<div class="pstep"><div><h2>Schritt ${i+1}${st.wheels ? " · Räder" : ""}</h2>${img}</div><div>${st.wheels ? "" : `<img src="${c2.toDataURL()}">`}</div><div class="pp" style="display:flex;flex-wrap:wrap;gap:4px 14px">${partsHtml(stepParts(st))}</div></div>`;
+  });
+  $("print").innerHTML = h; renderStep(); setTimeout(() => window.print(), 200);
+}
+function buildLib() {
+  $("lib").innerHTML = `<tr><th>Nr.</th><th>Teil</th><th>Wofür</th><th>Status</th></tr>` + TEILE.map(t =>
+    `<tr><td>${t.nr}</td><td>${t.name}</td><td>${t.verwendung || ""}</td><td><span class="tag ${t.app ? "" : "off"}">${t.app ? "aktiv" : "vorgemerkt"}</span>${t.geprueft ? "" : ` <span class="tag off">Nr. ungeprüft</span>`}</td></tr>`).join("");
+}
+
+/* ---------- Bedienung ---------- */
+const syncOut = () => { for (const k of ["tol","len","ncol"]) $(k+"O").textContent = $(k).value; };
+for (const k of ["tol","len","ncol"]) $(k).oninput = () => { syncOut(); S.L = +$("len").value; fromImages(); };
+for (const k of ["face","optSlope","optTile","optGlass"]) $(k).onchange = fromGrid;
+document.querySelectorAll(".drop").forEach(el => {
+  const k = el.dataset.k;
+  el.onclick = () => { S.target = k; $("file").value = ""; $("file").click(); };
+  el.ondragover = e => { e.preventDefault(); el.classList.add("over"); };
+  el.ondragleave = () => el.classList.remove("over");
+  el.ondrop = e => { e.preventDefault(); el.classList.remove("over"); loadFile(k, e.dataTransfer.files[0]); };
+});
+$("file").onchange = e => loadFile(S.target, e.target.files[0]);
+$("demo").onclick = demo;
+$("noFront").onclick = () => { S.ph.front = null; fromImages(); };
+$("sPrev").onclick = () => { S.step--; renderStep(); };
+$("sNext").onclick = () => { S.step++; renderStep(); };
+$("printBtn").onclick = printAll;
+let down = false;
+$("edit").onpointerdown = e => { down = true; paintAt(e); };
+$("edit").onpointermove = e => { if (down) paintAt(e); };
+window.addEventListener("pointerup", () => down = false);
+window.addEventListener("resize", () => { if (view) view.draw(); if (stepView) stepView.draw(); renderPlan($("stepPlan"), S.model, S.steps[S.step] && S.steps[S.step].y); });
+$("xml").onclick = () => download("wunschliste.xml",
+  `<INVENTORY>\n${allParts().map(p => `<ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>${BL[p.part] || p.part}</ITEMID><COLOR>${COLORS[p.color].bl}</COLOR><MINQTY>${p.n}</MINQTY></ITEM>`).join("\n")}\n</INVENTORY>\n`, "text/xml");
+$("csv").onclick = () => download("teileliste.csv",
+  "﻿Anzahl;Teil;Teilenummer;Farbe;BrickLink-Farb-ID\n" + allParts().map(p => `${p.n};${p.name};${p.part};${COLORS[p.color].de};${COLORS[p.color].bl}`).join("\n"), "text/csv");
+syncOut(); buildSwatches(); buildLib(); renderAll();
+/* Prüfwert: baut das Beispiel-Auto und fasst das ganze Modell in einer Zahl zusammen. Ändert sie sich ohne Absicht, hat sich das Bauen verändert. */
+function pruefwert() {
+  // immer mit denselben Einstellungen messen: Regler und Häkchen werden auf die Grundwerte zurückgesetzt
+  $("tol").value = 48; $("len").value = 20; $("ncol").value = 4; $("face").value = "r";
+  for (const k of ["optSlope", "optTile", "optGlass"]) $(k).checked = true;
+  S.L = 20; syncOut();
+  demo(); const M = S.model;
+  const sig = JSON.stringify(M.parts.map(p => [p.part, p.color, p.x, p.y, p.z, p.dx, p.dz, p.h, p.kind, p.dirx || 0, p.dirz || 0])) + JSON.stringify(allParts());
+  let h = 0; for (const c of sig) h = (h*31 + c.charCodeAt(0)) | 0;
+  return { teile: M.parts.length, verworfen: M.dropped, schritte: S.steps.length, wert: h };
+}
+window.app = { S, demo, allParts, pruefwert, has3d: !!THREE };
+</script>
+</body>
+</html>

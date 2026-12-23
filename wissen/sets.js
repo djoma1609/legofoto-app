@@ -1,0 +1,17 @@
+/* Sets: was schon gelesen ist und was wartet. Regeln siehe wissen/LIESMICH.md. Ein Set je Zeile.
+   Alle 1.500 eingelesenen LDraw-Sets (auch die ohne Zeile hier) stehen in referenz/uebersicht.js.
+   stand: "wartet" = noch nichts gelesen · "inventar" = Teileliste gelesen · "modell" = digitales Modell eingelesen · "gemessen" = Nachbau gemessen.
+   breite in Noppen. Welches Set der Nachtlauf als nächstes nimmt, bestimmt `app.naechstes()` in werkzeug/messen.html (siehe NACHTLAUF.md). */
+window.WISSEN = window.WISSEN || {};
+window.WISSEN.sets = [
+  {nr:"76903", name:"Chevrolet Corvette C8.R Race Car und 1968 Chevrolet Corvette", marke:"LEGO", reihe:"Speed Champions", jahr:2021, breite:8, quelle:"Inventar 76903 (siehe LIESMICH, Quellen)", stand:"inventar", notiz:"2 Autos, 512 Teile laut Brickset. Die gelesene Inventarliste nannte abweichend 1969 und 515 Teile. Kein digitales Modell bei LDraw gefunden."},
+  {nr:"76897", name:"1985 Audi Sport quattro S1", marke:"LEGO", reihe:"Speed Champions", jahr:2020, breite:8, quelle:"LDraw OMR", stand:"gemessen", notiz:"Erstes Referenz-Set. Eingelesen am 22.12.2026: 258 Teile: 246 im Auto plus 12 für die Figur, 4 Kopien am selben Platz abgezogen (die Packung nennt laut Gegenprüfung 250 einschließlich Figur; Unterschied von 8 vermutlich, weil die Figur hier in 12 Einzelteile zerlegt ist – nicht nachgesehen); rund 20 × 8,6 Noppen."},
+  {nr:"77262", name:"Ken Block's '65 Ford Mustang Hoonicorn V1", marke:"LEGO", reihe:"Speed Champions", jahr:2026, breite:8, quelle:"LDraw OMR", stand:"gemessen", notiz:"Eingelesen am 22.12.2026: 337 Teile im Auto, 342 in der Datei; rund 19,8 × 9,6 Noppen."},
+  {nr:"75895", name:"1974 Porsche 911 Turbo 3.0", marke:"LEGO", reihe:"Speed Champions", jahr:2019, breite:6, quelle:"LDraw OMR", stand:"gemessen", notiz:"Eingelesen am 22.12.2026 (176 Teile). 6 breit: Techniken ja, Proportionen nein."},
+  {nr:"75892", name:"McLaren Senna", marke:"LEGO", reihe:"Speed Champions", jahr:2019, breite:6, quelle:"LDraw OMR", stand:"gemessen", notiz:"Eingelesen am 22.12.2026 (223 Teile mit Windkanal und Figur). 6 breit."},
+  {nr:"75893", name:"2018 Dodge Challenger SRT Demon und 1970 Dodge Charger R/T", marke:"LEGO", reihe:"Speed Champions", jahr:2019, breite:6, quelle:"LDraw OMR", stand:"gemessen", notiz:"Eingelesen am 22.12.2026 (481 Teile). 6 breit, 2 Autos."},
+  {nr:"75878", name:"Bugatti Chiron", marke:"LEGO", reihe:"Speed Champions", jahr:2017, breite:6, quelle:"LDraw OMR", stand:"gemessen", notiz:"Eingelesen am 22.12.2026 (197 Teile). 6 breit."},
+  {nr:"75870", name:"Chevrolet Corvette Z06", marke:"LEGO", reihe:"Speed Champions", jahr:2016, breite:6, quelle:"LDraw OMR", stand:"gemessen", notiz:"Eingelesen am 22.12.2026. Die Datei enthält das Auto zweimal (380 Teile). 6 breit."},
+  {nr:"4205", name:"Off Road Command Center", marke:"LEGO", reihe:"City > Police", jahr:2012, breite:8, quelle:"LDraw OMR", stand:"gemessen", notiz:"Gemessen am 23.12.2026: 50,4 Punkte (Form 79,5 · Farbe 30 · Teile 12,6); 248 Teile im gemessenen Auto; mit Rädern 9,2 Noppen breit. Polizei-Lastwagen, kein Sportwagen."},
+  {nr:"6743", name:"Street Speeder", marke:"LEGO", reihe:"Creator > Creator 3-in-1", jahr:2009, breite:8, quelle:"LDraw OMR", stand:"gemessen", notiz:"Gemessen am 23.12.2026: 57,5 Punkte (Form 83,8 · Farbe 41,8 · Teile 20,8); 165 Teile im gemessenen Auto; mit Rädern und Spiegeln 9,8 Noppen breit. Grüner Sportwagen."},
+];

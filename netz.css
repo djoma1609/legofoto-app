@@ -1,0 +1,6 @@
+/* Nur für die Netz-Fassung: iPhone-Rand, Test-Kennzeichen, Fußzeile. */
+header { padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-left: calc(env(safe-area-inset-left, 0px) + 22px); padding-right: calc(env(safe-area-inset-right, 0px) + 22px); }
+@media (display-mode: standalone) { header { padding-top: calc(env(safe-area-inset-top, 0px) + 34px); } }
+#testKennzeichen { position: fixed; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); z-index: 50; background: #b00020; color: #fff; font: 700 13px/1 system-ui, sans-serif; padding: 7px 12px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.3); pointer-events: none; }
+#netzFuss { margin: 18px 22px calc(env(safe-area-inset-bottom, 0px) + 26px); font-size: 12px; color: #667085; }
+@media print { #testKennzeichen, #netzFuss { display: none; } }
