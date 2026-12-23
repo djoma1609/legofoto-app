@@ -52,6 +52,9 @@
   .sw i.erase { background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0/10px 10px; }
   #view3d { width:100%; height:440px; cursor:grab; touch-action:none; }
   #step3d { width:100%; height:360px; cursor:grab; touch-action:none; }
+  .finger { display:none; }
+  @media (pointer: coarse) { .maus { display:none; } .finger { display:inline; } }
+  @media (max-width: 600px) { #view3d { height:300px; } #step3d { height:260px; } }
   .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .bar .sp { flex:1; }
   .hint { color:var(--mute); font-size:12.5px; margin:6px 0 0; }
@@ -98,11 +101,11 @@
       <h2><span class="num">1</span> Fotos</h2>
       <div class="photos">
         <div>
-          <div class="drop" data-k="side"><b>Seitenansicht</b>Pflicht – hierher ziehen oder klicken</div>
+          <div class="drop" data-k="side"><b>Seitenansicht</b>Pflicht – <span class="maus">hierher ziehen oder klicken</span><span class="finger">antippen und Foto wählen</span></div>
           <canvas id="prev_side" height="10"></canvas><div id="warn_side"></div>
         </div>
         <div>
-          <div class="drop" data-k="front"><b>Frontansicht</b>empfohlen – genau von vorn</div>
+          <div class="drop" data-k="front"><b>Frontansicht</b>empfohlen – genau von vorn<span class="finger">, antippen</span></div>
           <canvas id="prev_front" height="10"></canvas><div id="warn_front"></div>
         </div>
       </div>
@@ -140,7 +143,7 @@
       </div>
       <div id="glWarn"></div>
       <canvas id="view3d"></canvas>
-      <p class="hint">Mit der Maus drehen, mit dem Mausrad zoomen.</p>
+      <p class="hint"><span class="maus">Mit der Maus drehen, mit dem Mausrad zoomen.</span><span class="finger">Seitlich wischen dreht das Auto, zwei Finger zoomen. Nach oben und unten wischen rollt die Seite weiter.</span></p>
       <div id="modelWarn"></div>
     </section>
 
@@ -608,9 +611,10 @@ class View {
     const d = new THREE.DirectionalLight(0xffffff, 2.0); d.position.set(.6, 2.2, 1.5); this.scene.add(d);
     const d2 = new THREE.DirectionalLight(0xffffff, .6); d2.position.set(-1.5, .8, -1); this.scene.add(d2);
     this.ctl = new OrbitControls(this.cam, cv); this.ctl.addEventListener("change", () => this.draw());
+    if (window.matchMedia && matchMedia("(pointer: coarse)").matches) cv.style.touchAction = "pan-y";   /* am Handy: senkrecht wischen rollt die Seite */
   }
   draw() { const w = this.cv.clientWidth, h = this.cv.clientHeight; if (!w || !h) return;
-    this.r.setSize(w, h, false); this.cam.aspect = w/h; this.cam.updateProjectionMatrix(); this.r.render(this.scene, this.cam); }
+    this.r.setSize(w, h, false); this.cam.aspect = w/h; this.cam.fov = w/h < 1.3 ? 2*Math.atan(Math.tan(14*Math.PI/180)*1.3/(w/h))*180/Math.PI : 28;   /* schmales Fenster: weiter öffnen, damit das Auto ganz hineinpasst */ this.cam.updateProjectionMatrix(); this.r.render(this.scene, this.cam); }
   show(M, o) {
     if (this.g) { this.scene.remove(this.g); this.g.traverse(n => { n.geometry && n.geometry.dispose(); n.material && n.material.dispose(); }); this.g = null; }
     if (M) { this.g = buildGroup(M, o); this.scene.add(this.g);
