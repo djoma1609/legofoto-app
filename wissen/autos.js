@@ -2,7 +2,7 @@
    Die App zeichnet aus einem Eintrag selbst eine Seiten- und eine Frontansicht und baut daraus – ohne Foto und ohne fremde Vorlage.
    laenge, breite, hoehe, radstand in Millimetern. bauart = Umriss aus der Tabelle „bauarten“ unten. farbe = übliche Farbe des Vorbilds.
    geprueft:false = Maße aus dem Gedächtnis, nicht nachgeschlagen (ungefähr). Erst nach Vergleich mit einer genannten Quelle auf true setzen und die Quelle eintragen.
-   erkannt = Datum, an dem Claude das Auto auf einem Foto von Denis erkannt und hier eingetragen hat (sonst weglassen).
+   erkannt = Datum, an dem Claude das Auto auf einem Foto des Nutzers erkannt und hier eingetragen hat (sonst weglassen).
    set = Nummer eines Sets aus sets.js, das dieses Auto zeigt (nur als Hinweis, das Set wird nicht nachgebaut). */
 window.WISSEN = window.WISSEN || {};
 
