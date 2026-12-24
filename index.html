@@ -287,14 +287,15 @@ function aiMask(cv) {
     if (any) fromImages();
   } catch (e) { stat("KI-Freistellung nicht verfügbar (Internet nötig) – es wird nur nach Hintergrundfarbe freigestellt."); }
 })();
-function eigen() {                                               // eigenes Bild statt Listen-Auto: Merkfarbe aus, Regler zurück
+function eigen(seite) {                                          // eigenes Bild statt Listen-Auto: Merkfarbe aus, Regler zurück, gezeichnete Front weg
+  if (seite && S.vor) S.ph.front = null;
   if (S.vor) { $("len").value = S.vor.len; $("ncol").value = S.vor.ncol; S.L = +S.vor.len; syncOut(); }
   S.merk = null; S.vor = null;
 }
 function loadFile(k, f) {
   if (!f || !f.type.startsWith("image/")) return;
   const im = new Image();
-  im.onload = () => { if (k === "side") eigen(); setImage(k, im); URL.revokeObjectURL(im.src); fromImages(); };
+  im.onload = () => { if (k === "side") eigen(true); setImage(k, im); URL.revokeObjectURL(im.src); fromImages(); };
   im.src = URL.createObjectURL(f);
 }
 function demo() {
@@ -387,7 +388,10 @@ function gridFrom(ph, cols, rows) {
   if (!rows) rows = Math.max(6, Math.min(60, Math.round(bh / (cw * PL/STUD))));
   const chh = bh / rows, g = new Int16Array(cols*rows).fill(-1), pal = new Int8Array(w*h).fill(-1);
   // Farben bündeln: Pixel des Autos in wenige Gruppen teilen (Schatten und Reflexe fallen zusammen), jede Gruppe wird eine Steinfarbe
-  const K = +$("ncol").value, fgp = []; for (let p = 0; p < w*h; p++) if (m[p]) fgp.push(p);
+  // Listen-Auto: Fenster sind in einer Merkfarbe gezeichnet. Diese Pixel werden sofort getöntes Glas und nehmen am Bündeln nicht teil – unabhängig von „Farben max.“
+  const MK = S.merk, istMerk = p => MK && Math.abs(d[p*4]-MK[0]) + Math.abs(d[p*4+1]-MK[1]) + Math.abs(d[p*4+2]-MK[2]) < 48;
+  const K = +$("ncol").value, fgp = []; for (let p = 0; p < w*h; p++) if (m[p]) { if (istMerk(p)) pal[p] = GLASS; else fgp.push(p); }
+  if (!fgp.length) return null;
   const smp = fgp.filter((_, i) => i % Math.max(1, Math.floor(fgp.length/3000)) === 0), col = p => [d[p*4], d[p*4+1], d[p*4+2]];
   // Abstand: Helligkeit zählt weniger als Farbton, damit Glanzlichter und Schatten auf dem Lack nicht als eigene Farben gelten
   const d2 = (a, b) => { const ya = .3*a[0] + .59*a[1] + .11*a[2], yb = .3*b[0] + .59*b[1] + .11*b[2];
@@ -711,7 +715,6 @@ function fromImages() {
   const a = S.ph.side && gridFrom(S.ph.side, S.L, 0);
   S.grid = a ? a.g : null; S.HT = a ? a.rows : 0;
   const f = a && S.ph.front && gridFrom(S.ph.front, W, S.HT); S.fgrid = f ? f.g : null;
-  if (S.merk != null) for (const g of [S.grid, S.fgrid]) if (g) for (let i = 0; i < g.length; i++) if (g[i] === S.merk) g[i] = GLASS;   // Listen-Auto: Merkfarbe der Fenster → getöntes Glas, bei jedem Neuberechnen
   drawEditor(); fromGrid();
 }
 function fromGrid() {
@@ -822,7 +825,7 @@ function zeichneAuto(a) {
   x.fillStyle = "#f2cd37"; x.fillRect(34, yN + 4, 44, 18); x.fillRect(242, yN + 4, 44, 18);
   setImage("front", c);
   if (!S.vor) S.vor = { len: $("len").value, ncol: $("ncol").value };
-  { const gi = nearest(GL[0], GL[1], GL[2]); S.merk = gi !== fi ? gi : null; }
+  S.merk = GL;
   $("face").value = "r"; $("len").value = Math.max(14, Math.min(28, Math.round(Lm / 240))); S.L = +$("len").value; $("ncol").value = 5; syncOut();
   fromImages();
   return true;
@@ -832,7 +835,7 @@ const glatt = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u0
 const lang = t => String(t).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");      // Käfer → kaefer
 const eng = t => glatt(t).replace(/[^a-z0-9 ]/g, "");                 // F-150 → f150, MX-5 → mx5
 const ART = { roadster:"Cabrio Cabriolet offen", gelaende:"SUV Offroad", bus:"Van Transporter", kombi:"Variant Touring" };
-const KURZ = { Volkswagen:"VW", "Mercedes-Benz":"Mercedes Benz Daimler", Chevrolet:"Chevy" };
+const KURZ = { Volkswagen:"VW", "Mercedes-Benz":"Mercedes Benz Daimler", Chevrolet:"Chevy", Trabant:"Trabi" };
 function suchen(q) {
   const w = q.trim().split(/\s+/).filter(Boolean), pass = t => { const h = t.toLowerCase() + " " + glatt(t) + " " + lang(t) + " " + eng(t); return w.every(k => h.includes(k.toLowerCase()) || h.includes(glatt(k)) || h.includes(lang(k)) || (eng(k).length > 1 && h.includes(eng(k)))); }, out = [];
   if (!w.length) return out;
