@@ -288,14 +288,16 @@ function aiMask(cv) {
   } catch (e) { stat("KI-Freistellung nicht verfügbar (Internet nötig) – es wird nur nach Hintergrundfarbe freigestellt."); }
 })();
 function eigen(seite) {                                          // eigenes Bild statt Listen-Auto: Merkfarbe aus, Regler zurück, gezeichnete Front weg
-  if (seite && S.vor) S.ph.front = null;
+  if (seite && S.gez) S.ph.front = null;                         // nur die von der App gezeichnete Front, nie ein eigenes Frontfoto
+  S.gez = false;
   if (S.vor) { $("len").value = S.vor.len; $("ncol").value = S.vor.ncol; S.L = +S.vor.len; syncOut(); }
+  if (S.vor) { $("treffer").innerHTML = ""; $("such").value = ""; }
   S.merk = null; S.vor = null;
 }
 function loadFile(k, f) {
   if (!f || !f.type.startsWith("image/")) return;
   const im = new Image();
-  im.onload = () => { if (k === "side") eigen(true); setImage(k, im); URL.revokeObjectURL(im.src); fromImages(); };
+  im.onload = () => { if (k === "side") eigen(true); else { if (S.merk) $("treffer").innerHTML = '<p class="hint">Die Seite stammt noch aus der Liste, die Front ist jetzt dein Foto. Für ein Auto ganz aus eigenen Fotos auch ein Seitenfoto laden.</p>'; S.gez = false; } setImage(k, im); URL.revokeObjectURL(im.src); fromImages(); };
   im.src = URL.createObjectURL(f);
 }
 function demo() {
@@ -441,8 +443,8 @@ function buildModelOnce(force) {
   const sc = (x,y) => (y+clr < HT) ? g[(y+clr)*L+x] : -1;
   const sideTop = []; let Hmax = 0;
   for (let x = 0; x < L; x++) { let t = 0; for (let r = HT-1; r >= clr; r--) if (g[r*L+x] >= 0) { t = r+1-clr; break; } sideTop.push(t); Hmax = Math.max(Hmax, t); }
-  // zweiter Versuch (force): sehr flache Stellen auf 5 Plattenhöhen anheben, damit über dem Achsstein eine verbindende Lage Platz hat
-  if (force) for (let x = 0; x < L; x++) if (sideTop[x] > 0 && sideTop[x] < 5) { sideTop[x] = 5; Hmax = Math.max(Hmax, 5); }
+  // weitere Versuche (force 1–3): sehr flache Stellen auf 5, 6, 7 Plattenhöhen anheben, damit über dem Achsstein verbindende Lagen Platz haben
+  if (force) for (let x = 0; x < L; x++) if (sideTop[x] > 0 && sideTop[x] < 4 + force) { sideTop[x] = 4 + force; Hmax = Math.max(Hmax, 4 + force); }
   if (Hmax < 3) return;
   const cnt = new Map(); for (let x = 0; x < L; x++) for (let y = 0; y < sideTop[x]; y++) { const c = sc(x,y); if (c >= 0) cnt.set(c, (cnt.get(c)||0)+1); }
   const main = [...cnt.entries()].sort((a,b) => b[1]-a[1])[0][0];
@@ -517,7 +519,7 @@ function buildModelOnce(force) {
   }
   // Fliesen: oberste Lage jeder Säule ohne Schräge
   const tile = new Uint8Array(cells.length);
-  if ($("optTile").checked) for (let x = 0; x < L; x++) for (let z = 0; z < W; z++) { const t = T[x][z]; if (t && !slopeAt[SA(x,z)] && !fixed[I(x,t-1,z)] && !(force && t <= 5)) tile[I(x,t-1,z)] = 1; }
+  if ($("optTile").checked) for (let x = 0; x < L; x++) for (let z = 0; z < W; z++) { const t = T[x][z]; if (t && !slopeAt[SA(x,z)] && !fixed[I(x,t-1,z)] && !(force && t <= 4 + force)) tile[I(x,t-1,z)] = 1; }
 
   // Steine, Platten und Fliesen legen
   const inner = new Uint8Array(cells.length);
@@ -577,7 +579,7 @@ function buildModelOnce(force) {
 }
 
 /* Fällt beim ersten Bauen etwas ab (meist Nase oder Heck neben dem Achsstein), noch einmal mit verbindender Plattenlage bauen und das bessere Ergebnis nehmen. */
-function buildModel() { buildModelOnce(false); const a = S.model; if (a && a.dropped) { buildModelOnce(true); if (!S.model || S.model.dropped >= a.dropped) S.model = a; } }
+function buildModel() { buildModelOnce(0); let a = S.model; for (let f = 1; f <= 3 && a && a.dropped; f++) { buildModelOnce(f); if (S.model && S.model.dropped < a.dropped) a = S.model; } S.model = a; }
 
 /* ---------- Teilelisten ---------- */
 const partName = p => NAME[p.part] || ("Teil " + p.part);
@@ -825,6 +827,7 @@ function zeichneAuto(a) {
   x.fillStyle = "#f2cd37"; x.fillRect(34, yN + 4, 44, 18); x.fillRect(242, yN + 4, 44, 18);
   setImage("front", c);
   if (!S.vor) S.vor = { len: $("len").value, ncol: $("ncol").value };
+  S.gez = true;
   S.merk = GL;
   $("face").value = "r"; $("len").value = Math.max(14, Math.min(28, Math.round(Lm / 240))); S.L = +$("len").value; $("ncol").value = 5; syncOut();
   fromImages();
