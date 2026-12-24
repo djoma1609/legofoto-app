@@ -228,7 +228,7 @@ const STUD = 8, PL = 3.2, W = 8;          // mm, mm, Breite in Noppen
 const WHEEL_R = 12, WHEEL_W = 12, WHEEL_Y = 6.1;
 
 /* ---------- Zustand ---------- */
-const S = { ph:{side:null, front:null}, L:20, HT:0, grid:null, fgrid:null, paint:-1, model:null, step:0, steps:[], target:"side" };
+const S = { ph:{side:null, front:null}, L:20, HT:0, grid:null, fgrid:null, paint:-1, model:null, step:0, steps:[], target:"side", merk:null, vor:null };   // merk: Merkfarbe der Fenster eines Listen-Autos; vor: Regler vor dem Listen-Auto
 const $ = id => document.getElementById(id);
 const css = (c, k=1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v*k)))).join(",")})`;
 const GREYS = new Set([0, 1, 6, 7]);
@@ -287,13 +287,18 @@ function aiMask(cv) {
     if (any) fromImages();
   } catch (e) { stat("KI-Freistellung nicht verfügbar (Internet nötig) – es wird nur nach Hintergrundfarbe freigestellt."); }
 })();
+function eigen() {                                               // eigenes Bild statt Listen-Auto: Merkfarbe aus, Regler zurück
+  if (S.vor) { $("len").value = S.vor.len; $("ncol").value = S.vor.ncol; S.L = +S.vor.len; syncOut(); }
+  S.merk = null; S.vor = null;
+}
 function loadFile(k, f) {
   if (!f || !f.type.startsWith("image/")) return;
   const im = new Image();
-  im.onload = () => { setImage(k, im); URL.revokeObjectURL(im.src); fromImages(); };
+  im.onload = () => { if (k === "side") eigen(); setImage(k, im); URL.revokeObjectURL(im.src); fromImages(); };
   im.src = URL.createObjectURL(f);
 }
 function demo() {
+  eigen();
   let c = document.createElement("canvas"); c.width = 640; c.height = 250;
   let x = c.getContext("2d");
   x.fillStyle = "#dfe9f2"; x.fillRect(0,0,640,250);
@@ -706,6 +711,7 @@ function fromImages() {
   const a = S.ph.side && gridFrom(S.ph.side, S.L, 0);
   S.grid = a ? a.g : null; S.HT = a ? a.rows : 0;
   const f = a && S.ph.front && gridFrom(S.ph.front, W, S.HT); S.fgrid = f ? f.g : null;
+  if (S.merk != null) for (const g of [S.grid, S.fgrid]) if (g) for (let i = 0; i < g.length; i++) if (g[i] === S.merk) g[i] = GLASS;   // Listen-Auto: Merkfarbe der Fenster → getöntes Glas, bei jedem Neuberechnen
   drawEditor(); fromGrid();
 }
 function fromGrid() {
@@ -782,7 +788,7 @@ $("csv").onclick = () => download("teileliste.csv",
 
 /* ---------- Auto-Liste und Suche (wissen/autos.js) ---------- */
 const AUTOS = Array.isArray(WI.autos) ? WI.autos : [], BAUARTEN = WI.bauarten || {};
-const autoName = a => (a.hersteller ? a.hersteller + " " : "") + a.name;
+const autoName = a => (a.hersteller && !a.name.startsWith(a.hersteller) ? a.hersteller + " " : "") + a.name;
 /* Zeichnet aus einem Listeneintrag Seiten- und Frontansicht und gibt sie wie Fotos in die App. Front zeigt nach rechts. */
 function zeichneAuto(a) {
   const B = BAUARTEN[a.bauart]; if (!B) return false;
@@ -815,20 +821,22 @@ function zeichneAuto(a) {
   x.fillStyle = "#222"; x.fillRect(100, Math.min(b2 - 26, yN + 22), 120, 22);
   x.fillStyle = "#f2cd37"; x.fillRect(34, yN + 4, 44, 18); x.fillRect(242, yN + 4, 44, 18);
   setImage("front", c);
+  if (!S.vor) S.vor = { len: $("len").value, ncol: $("ncol").value };
+  { const gi = nearest(GL[0], GL[1], GL[2]); S.merk = gi !== fi ? gi : null; }
   $("face").value = "r"; $("len").value = Math.max(14, Math.min(28, Math.round(Lm / 240))); S.L = +$("len").value; $("ncol").value = 5; syncOut();
   fromImages();
-  const gi = nearest(GL[0], GL[1], GL[2]);                        // Merkfarbe der Fenster → getöntes Glas
-  if (gi !== fi) { for (const g of [S.grid, S.fgrid]) if (g) for (let i = 0; i < g.length; i++) if (g[i] === gi) g[i] = GLASS; drawEditor(); fromGrid(); }
   return true;
 }
 const esc = t => String(t).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
 const glatt = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");            // Käfer → kafer
 const lang = t => String(t).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");      // Käfer → kaefer
+const eng = t => glatt(t).replace(/[^a-z0-9 ]/g, "");                 // F-150 → f150, MX-5 → mx5
+const ART = { roadster:"Cabrio Cabriolet offen", gelaende:"SUV Offroad", bus:"Van Transporter", kombi:"Variant Touring" };
 const KURZ = { Volkswagen:"VW", "Mercedes-Benz":"Mercedes Benz Daimler", Chevrolet:"Chevy" };
 function suchen(q) {
-  const w = q.trim().split(/\s+/).filter(Boolean), pass = t => { const h = t.toLowerCase() + " " + glatt(t) + " " + lang(t); return w.every(k => h.includes(k.toLowerCase()) || h.includes(glatt(k)) || h.includes(lang(k))); }, out = [];
+  const w = q.trim().split(/\s+/).filter(Boolean), pass = t => { const h = t.toLowerCase() + " " + glatt(t) + " " + lang(t) + " " + eng(t); return w.every(k => h.includes(k.toLowerCase()) || h.includes(glatt(k)) || h.includes(lang(k)) || (eng(k).length > 1 && h.includes(eng(k)))); }, out = [];
   if (!w.length) return out;
-  AUTOS.forEach((a, i) => { if (pass([autoName(a), a.jahr || "", (BAUARTEN[a.bauart] || {}).name || "", KURZ[a.hersteller] || "", "auto"].join(" "))) out.push({art:"auto", i, t:autoName(a), u:[(BAUARTEN[a.bauart] || {}).name, a.jahr, a.geprueft ? "" : "Maße ungefähr", a.set ? "gibt es auch als Set " + a.set : ""].filter(Boolean).join(" · ")}); });
+  AUTOS.forEach((a, i) => { if (pass([autoName(a), a.jahr || "", (BAUARTEN[a.bauart] || {}).name || "", KURZ[a.hersteller] || "", ART[a.bauart] || "", eng(a.name).replace(/ /g, ""), "auto"].join(" "))) out.push({art:"auto", i, t:autoName(a), u:[(BAUARTEN[a.bauart] || {}).name, a.jahr, a.geprueft ? "" : "Maße ungefähr", a.set ? "gibt es auch als Set " + a.set : ""].filter(Boolean).join(" · ")}); });
   (WI.sets || []).forEach(s => { if (pass([s.nr, s.name, s.reihe || "", "set"].join(" "))) out.push({art:"set", t:"Set " + s.nr + " – " + s.name, u:[s.reihe, s.jahr, s.breite ? s.breite + " Noppen breit" : ""].filter(Boolean).join(" · ")}); });
   TEILE.forEach(t => { if (pass([t.nr, t.name, t.art || "", "teil"].join(" "))) { const f = VOR && VOR[t.nr] ? VOR[t.nr].length : 0;
     out.push({art:"teil", t:"Teil " + t.nr + " – " + t.name, u:[t.app ? "wird von der App verbaut" : "kennt die App, verbaut es aber noch nicht", f ? "in " + f + " Farben belegt" : "", t.verwendung || ""].filter(Boolean).join(" · ")}); } });
@@ -845,7 +853,7 @@ syncOut(); buildSwatches(); buildLib(); renderAll();
 /* Prüfwert: baut das Beispiel-Auto und fasst das ganze Modell in einer Zahl zusammen. Ändert sie sich ohne Absicht, hat sich das Bauen verändert. */
 function pruefwert() {
   // immer mit denselben Einstellungen messen: Regler und Häkchen werden auf die Grundwerte zurückgesetzt
-  $("tol").value = 48; $("len").value = 20; $("ncol").value = 4; $("face").value = "r";
+  S.vor = null; S.merk = null; $("tol").value = 48; $("len").value = 20; $("ncol").value = 4; $("face").value = "r";
   for (const k of ["optSlope", "optTile", "optGlass"]) $(k).checked = true;
   S.L = 20; syncOut();
   demo(); const M = S.model;
